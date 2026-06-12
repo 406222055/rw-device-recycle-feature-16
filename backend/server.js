@@ -43,6 +43,39 @@ function now() {
   return new Date().toISOString();
 }
 
+const OPERATION_TYPES = {
+  create: "设备登记",
+  inspection: "质检报价",
+  decision: "客户确认",
+  listing: "入库上架"
+};
+
+const OPERATOR_ROLES = {
+  create: "操作员",
+  inspection: "质检员",
+  decision: "操作员",
+  listing: "操作员"
+};
+
+function recordLog(store, deviceId, deviceCode, operationType, previousStatus, newStatus, operator, details) {
+  if (!store.operation_logs) {
+    store.operation_logs = [];
+  }
+  store.operation_logs.push({
+    id: randomUUID(),
+    deviceId,
+    deviceCode,
+    operationType,
+    operationLabel: OPERATION_TYPES[operationType] || operationType,
+    previousStatus: previousStatus || null,
+    newStatus: newStatus || null,
+    operator: operator || "系统",
+    operatorRole: OPERATOR_ROLES[operationType] || "操作员",
+    details: details || null,
+    timestamp: now()
+  });
+}
+
 function ensureStore() {
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -50,10 +83,12 @@ function ensureStore() {
 
   if (!fs.existsSync(storePath)) {
     const seededAt = now();
+    const createTime = new Date(new Date(seededAt).getTime() - 10 * 60 * 1000).toISOString();
+    const seedDeviceId = randomUUID();
     const seed = {
       devices: [
         {
-          id: randomUUID(),
+          id: seedDeviceId,
           code: "DR-260610-001",
           category: "phone",
           brand: "Apple",
@@ -66,7 +101,7 @@ function ensureStore() {
           accessories: ["原装盒", "数据线"],
           issueDescription: "屏幕轻微划痕，电池健康 86%",
           status: "quoted",
-          createdAt: seededAt,
+          createdAt: createTime,
           updatedAt: seededAt,
           inspection: {
             screenCondition: "visible",
@@ -87,6 +122,42 @@ function ensureStore() {
           decision: null,
           inventory: null
         }
+      ],
+      operation_logs: [
+        {
+          id: randomUUID(),
+          deviceId: seedDeviceId,
+          deviceCode: "DR-260610-001",
+          operationType: "create",
+          operationLabel: "设备登记",
+          previousStatus: null,
+          newStatus: "received",
+          operator: "陈先生",
+          operatorRole: "操作员",
+          details: {
+            category: "phone",
+            brand: "Apple",
+            model: "iPhone 14 Pro 256G"
+          },
+          timestamp: createTime
+        },
+        {
+          id: randomUUID(),
+          deviceId: seedDeviceId,
+          deviceCode: "DR-260610-001",
+          operationType: "inspection",
+          operationLabel: "质检报价",
+          previousStatus: "received",
+          newStatus: "quoted",
+          operator: "质检员 A",
+          operatorRole: "质检员",
+          details: {
+            score: 78,
+            grade: "B",
+            quotePrice: 2750
+          },
+          timestamp: seededAt
+        }
       ]
     };
     fs.writeFileSync(storePath, JSON.stringify(seed, null, 2), "utf8");
@@ -95,7 +166,11 @@ function ensureStore() {
 
 function readStore() {
   ensureStore();
-  return JSON.parse(fs.readFileSync(storePath, "utf8"));
+  const store = JSON.parse(fs.readFileSync(storePath, "utf8"));
+  if (!store.operation_logs) {
+    store.operation_logs = [];
+  }
+  return store;
 }
 
 function writeStore(store) {
@@ -401,6 +476,11 @@ async function handleApi(req, res, url) {
       const payload = await readJson(req);
       const device = createDevice(payload, store);
       store.devices.push(device);
+      recordLog(store, device.id, device.code, "create", null, "received", payload.ownerName || "操作员", {
+        category: device.category,
+        brand: device.brand,
+        model: device.model
+      });
       writeStore(store);
       sendJson(res, 201, device);
       return;
@@ -420,7 +500,13 @@ async function handleApi(req, res, url) {
 
       if (req.method === "PATCH" && parts[3] === "inspection") {
         const payload = await readJson(req);
+        const prevStatus = device.status;
         updateInspection(device, payload);
+        recordLog(store, device.id, device.code, "inspection", prevStatus, "quoted", payload.inspector || "质检员", {
+          score: device.inspection.score,
+          grade: device.inspection.grade,
+          quotePrice: device.inspection.quotePrice
+        });
         writeStore(store);
         sendJson(res, 200, device);
         return;
@@ -428,7 +514,13 @@ async function handleApi(req, res, url) {
 
       if (req.method === "PATCH" && parts[3] === "decision") {
         const payload = await readJson(req);
+        const prevStatus = device.status;
         updateDecision(device, payload);
+        const newStatus = payload.decision === "accept" ? "recycled" : "rejected";
+        recordLog(store, device.id, device.code, "decision", prevStatus, newStatus, device.ownerName || "操作员", {
+          decision: payload.decision,
+          finalPrice: device.decision.finalPrice
+        });
         writeStore(store);
         sendJson(res, 200, device);
         return;
@@ -436,11 +528,58 @@ async function handleApi(req, res, url) {
 
       if (req.method === "PATCH" && parts[3] === "listing") {
         const payload = await readJson(req);
+        const prevStatus = device.status;
         updateListing(device, payload);
+        recordLog(store, device.id, device.code, "listing", prevStatus, "listed", payload.channel || "操作员", {
+          targetPrice: device.inventory.targetPrice,
+          channel: device.inventory.channel,
+          refurbishCost: device.inventory.refurbishCost
+        });
         writeStore(store);
         sendJson(res, 200, device);
         return;
       }
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/logs") {
+      const operator = (url.searchParams.get("operator") || "").trim().toLowerCase();
+      const operationType = (url.searchParams.get("operationType") || "").trim();
+      const startTime = url.searchParams.get("startTime") || "";
+      const endTime = url.searchParams.get("endTime") || "";
+
+      let logs = (store.operation_logs || []).slice();
+
+      if (operator) {
+        logs = logs.filter((log) => log.operator.toLowerCase().includes(operator));
+      }
+      if (operationType) {
+        logs = logs.filter((log) => log.operationType === operationType);
+      }
+      if (startTime) {
+        const start = new Date(startTime);
+        logs = logs.filter((log) => new Date(log.timestamp) >= start);
+      }
+      if (endTime) {
+        const end = new Date(endTime);
+        logs = logs.filter((log) => new Date(log.timestamp) <= end);
+      }
+
+      logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      sendJson(res, 200, logs);
+      return;
+    }
+
+    if (req.method === "GET" && parts[0] === "api" && parts[1] === "devices" && parts[2] && parts[3] === "logs") {
+      const device = findDevice(store, parts[2]);
+      if (!device) {
+        sendError(res, 404, "设备不存在");
+        return;
+      }
+      const logs = (store.operation_logs || [])
+        .filter((log) => log.deviceId === device.id)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      sendJson(res, 200, logs);
+      return;
     }
 
     sendError(res, 404, "接口不存在");

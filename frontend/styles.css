@@ -481,6 +481,231 @@ textarea:focus {
   gap: 10px;
 }
 
+.admin-log-btn {
+  min-height: 40px;
+  border-radius: 7px;
+  padding: 0 14px;
+  color: #f8fafc;
+  background: rgba(245, 158, 11, 0.85);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.admin-log-btn:hover {
+  background: #f59e0b;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-left: 4px;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  position: relative;
+}
+
+.timeline-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 30px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--line);
+}
+
+.timeline-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--teal);
+  background: white;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.timeline-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.timeline-type {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.timeline-time {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.timeline-status {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--teal-dark);
+  font-weight: 600;
+}
+
+.timeline-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.timeline-detail {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: 4px;
+  padding: 4px 8px;
+  display: inline-block;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: 0.2s ease;
+}
+
+.modal-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-box {
+  width: min(1100px, 96vw);
+  max-height: 88vh;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(16px);
+  transition: 0.2s ease;
+}
+
+.modal-overlay.open .modal-box {
+  transform: translateY(0);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+}
+
+.modal-close:hover {
+  background: #e2e8f0;
+}
+
+.log-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+  background: #fafbfc;
+  flex-wrap: wrap;
+}
+
+.log-filters input,
+.log-filters select {
+  min-width: 130px;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+.log-filters .primary-btn {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 0 16px;
+}
+
+.log-table-wrap {
+  flex: 1;
+  overflow: auto;
+  padding: 0;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.log-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  text-align: left;
+  padding: 10px 14px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.log-table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.log-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.log-empty {
+  display: none;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .toast {
   position: fixed;
   right: 24px;
@@ -540,5 +765,21 @@ textarea:focus {
   .quote-box,
   .two-cols {
     grid-template-columns: 1fr;
+  }
+
+  .log-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .log-filters input,
+  .log-filters select {
+    min-width: 0;
+  }
+
+  .log-table th,
+  .log-table td {
+    padding: 6px 8px;
+    font-size: 12px;
   }
 }

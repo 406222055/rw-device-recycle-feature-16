@@ -47,7 +47,17 @@ const els = {
   statusTabs: document.querySelector("#statusTabs"),
   keywordInput: document.querySelector("#keywordInput"),
   refreshBtn: document.querySelector("#refreshBtn"),
-  toast: document.querySelector("#toast")
+  toast: document.querySelector("#toast"),
+  adminLogBtn: document.querySelector("#adminLogBtn"),
+  logModal: document.querySelector("#logModal"),
+  logModalClose: document.querySelector("#logModalClose"),
+  logTableBody: document.querySelector("#logTableBody"),
+  logEmpty: document.querySelector("#logEmpty"),
+  logFilterOperator: document.querySelector("#logFilterOperator"),
+  logFilterType: document.querySelector("#logFilterType"),
+  logFilterStart: document.querySelector("#logFilterStart"),
+  logFilterEnd: document.querySelector("#logFilterEnd"),
+  logFilterBtn: document.querySelector("#logFilterBtn")
 };
 
 function money(value) {
@@ -192,8 +202,14 @@ function renderDetail(device) {
 
       ${renderDecisionArea(device)}
       ${renderListingArea(device)}
+      <div class="section-line">
+        <h4>操作记录</h4>
+        <div class="timeline" id="deviceTimeline"></div>
+      </div>
     </div>
   `;
+
+  loadDeviceLogs(device.id);
 }
 
 function renderQuote(inspection) {
@@ -430,6 +446,119 @@ async function submitDecision(id, decision) {
   await load();
 }
 
+async function loadDeviceLogs(deviceId) {
+  const timeline = document.querySelector("#deviceTimeline");
+  if (!timeline) return;
+  try {
+    const logs = await api(`/api/devices/${deviceId}/logs`);
+    renderTimeline(timeline, logs);
+  } catch (error) {
+    timeline.innerHTML = `<p class="meta-line">加载日志失败</p>`;
+  }
+}
+
+function renderTimeline(container, logs) {
+  if (!logs.length) {
+    container.innerHTML = `<p class="meta-line">暂无操作记录</p>`;
+    return;
+  }
+  container.innerHTML = logs
+    .map((log) => {
+      const prevLabel = log.previousStatus ? statusLabels[log.previousStatus] || log.previousStatus : "-";
+      const newLabel = log.newStatus ? statusLabels[log.newStatus] || log.newStatus : "-";
+      const detailParts = [];
+      if (log.details) {
+        if (log.details.quotePrice !== undefined) detailParts.push(`报价 ${money(log.details.quotePrice)}`);
+        if (log.details.score !== undefined) detailParts.push(`评分 ${log.details.score}`);
+        if (log.details.grade !== undefined) detailParts.push(`等级 ${log.details.grade}`);
+        if (log.details.decision !== undefined) detailParts.push(log.details.decision === "accept" ? "接受" : "拒绝");
+        if (log.details.finalPrice !== undefined) detailParts.push(`成交 ${money(log.details.finalPrice)}`);
+        if (log.details.targetPrice !== undefined) detailParts.push(`售价 ${money(log.details.targetPrice)}`);
+        if (log.details.channel) detailParts.push(`渠道 ${log.details.channel}`);
+        if (log.details.brand && log.details.model) detailParts.push(`${log.details.brand} ${log.details.model}`);
+      }
+      return `
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <span class="timeline-type">${log.operationLabel}</span>
+              <span class="timeline-time">${dateText(log.timestamp)}</span>
+            </div>
+            <div class="timeline-status">
+              ${prevLabel} → ${newLabel}
+            </div>
+            <div class="timeline-meta">
+              操作人：${log.operator}（${log.operatorRole}）
+            </div>
+            ${detailParts.length ? `<div class="timeline-detail">${detailParts.join(" · ")}</div>` : ""}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function loadAdminLogs() {
+  const params = new URLSearchParams();
+  const operator = els.logFilterOperator.value.trim();
+  const type = els.logFilterType.value;
+  const start = els.logFilterStart.value;
+  const end = els.logFilterEnd.value;
+
+  if (operator) params.set("operator", operator);
+  if (type) params.set("operationType", type);
+  if (start) params.set("startTime", start);
+  if (end) params.set("endTime", end + "T23:59:59");
+
+  try {
+    const logs = await api(`/api/logs?${params.toString()}`);
+    renderAdminLogs(logs);
+  } catch (error) {
+    showToast("加载日志失败");
+  }
+}
+
+function renderAdminLogs(logs) {
+  if (!logs.length) {
+    els.logTableBody.innerHTML = "";
+    els.logEmpty.style.display = "block";
+    return;
+  }
+  els.logEmpty.style.display = "none";
+  els.logTableBody.innerHTML = logs
+    .map((log) => {
+      const prevLabel = log.previousStatus ? statusLabels[log.previousStatus] || log.previousStatus : "-";
+      const newLabel = log.newStatus ? statusLabels[log.newStatus] || log.newStatus : "-";
+      let detailStr = "";
+      if (log.details) {
+        const parts = [];
+        if (log.details.quotePrice !== undefined) parts.push(`报价 ${money(log.details.quotePrice)}`);
+        if (log.details.score !== undefined) parts.push(`评分 ${log.details.score}`);
+        if (log.details.grade !== undefined) parts.push(`等级 ${log.details.grade}`);
+        if (log.details.decision !== undefined) parts.push(log.details.decision === "accept" ? "接受" : "拒绝");
+        if (log.details.finalPrice !== undefined) parts.push(`成交 ${money(log.details.finalPrice)}`);
+        if (log.details.targetPrice !== undefined) parts.push(`售价 ${money(log.details.targetPrice)}`);
+        if (log.details.channel) parts.push(`渠道 ${log.details.channel}`);
+        if (log.details.brand && log.details.model) parts.push(`${log.details.brand} ${log.details.model}`);
+        detailStr = parts.join("，");
+      }
+      return `
+        <tr>
+          <td>${dateText(log.timestamp)}</td>
+          <td>${log.deviceCode}</td>
+          <td>${log.operationLabel}</td>
+          <td>${prevLabel}</td>
+          <td>${newLabel}</td>
+          <td>${log.operator}</td>
+          <td>${log.operatorRole}</td>
+          <td>${detailStr || "-"}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
 els.createForm.addEventListener("submit", submitCreate);
 
 els.statusTabs.addEventListener("click", (event) => {
@@ -473,6 +602,25 @@ els.keywordInput.addEventListener("input", (event) => {
     state.selectedId = null;
     load().catch((error) => showToast(error.message));
   }, 250);
+});
+
+els.adminLogBtn.addEventListener("click", () => {
+  els.logModal.classList.add("open");
+  loadAdminLogs();
+});
+
+els.logModalClose.addEventListener("click", () => {
+  els.logModal.classList.remove("open");
+});
+
+els.logModal.addEventListener("click", (event) => {
+  if (event.target === els.logModal) {
+    els.logModal.classList.remove("open");
+  }
+});
+
+els.logFilterBtn.addEventListener("click", () => {
+  loadAdminLogs();
 });
 
 els.todayText.textContent = new Date().toLocaleDateString("zh-CN", {

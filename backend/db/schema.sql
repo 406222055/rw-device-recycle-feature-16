@@ -62,3 +62,23 @@ CREATE INDEX idx_devices_category ON devices(category);
 CREATE INDEX idx_devices_created_at ON devices(created_at);
 CREATE INDEX idx_inspections_device_id ON inspections(device_id);
 CREATE INDEX idx_inventory_status ON inventory_items(inventory_status);
+
+CREATE TABLE operation_logs (
+  id VARCHAR(40) PRIMARY KEY,
+  device_id VARCHAR(40) NOT NULL,
+  device_code VARCHAR(32) NOT NULL,
+  operation_type VARCHAR(32) NOT NULL,
+  operation_label VARCHAR(32) NOT NULL,
+  previous_status VARCHAR(32),
+  new_status VARCHAR(32),
+  operator VARCHAR(64) NOT NULL,
+  operator_role VARCHAR(32) NOT NULL,
+  details TEXT,
+  timestamp DATETIME NOT NULL,
+  FOREIGN KEY (device_id) REFERENCES devices(id)
+);
+
+CREATE INDEX idx_operation_logs_device_id ON operation_logs(device_id);
+CREATE INDEX idx_operation_logs_operation_type ON operation_logs(operation_type);
+CREATE INDEX idx_operation_logs_operator ON operation_logs(operator);
+CREATE INDEX idx_operation_logs_timestamp ON operation_logs(timestamp);

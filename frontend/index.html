@@ -26,6 +26,8 @@
           <button data-status="rejected">已拒绝</button>
         </nav>
 
+        <button class="admin-log-btn" id="adminLogBtn">操作日志</button>
+
         <section class="quick-entry">
           <h2>设备登记</h2>
           <form id="createForm">
@@ -121,6 +123,47 @@
     </div>
 
     <div class="toast" id="toast"></div>
+
+    <div class="modal-overlay" id="logModal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3>操作日志（只读）</h3>
+          <button class="modal-close" id="logModalClose">&times;</button>
+        </div>
+        <div class="log-filters">
+          <input id="logFilterOperator" placeholder="操作员" />
+          <select id="logFilterType">
+            <option value="">全部操作</option>
+            <option value="create">设备登记</option>
+            <option value="inspection">质检报价</option>
+            <option value="decision">客户确认</option>
+            <option value="listing">入库上架</option>
+          </select>
+          <input id="logFilterStart" type="date" />
+          <input id="logFilterEnd" type="date" />
+          <button class="primary-btn" id="logFilterBtn">查询</button>
+        </div>
+        <div class="log-table-wrap">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>设备编号</th>
+                <th>操作类型</th>
+                <th>变更前</th>
+                <th>变更后</th>
+                <th>操作人</th>
+                <th>角色</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody"></tbody>
+          </table>
+        </div>
+        <div class="log-empty" id="logEmpty">暂无匹配日志</div>
+      </div>
+    </div>
+
     <script src="./app.js"></script>
   </body>
 </html>
